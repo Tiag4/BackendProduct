@@ -31,6 +31,17 @@ class User(db.Model):
             "email": self.email
         }
 
+# Agregamos la clase Product
+class Product(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    productname = db.Column(db.String(100))
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "productname": self.productname
+        }
+    
 # Crear las tablas si no existen
 with app.app_context():
     db.create_all()
@@ -40,6 +51,13 @@ with app.app_context():
 def get_users():
     users = User.query.all()
     return jsonify([u.to_dict() for u in users])
+
+@app.route("/products", methods=["GET"])
+def get_products():
+    products = Product.query.all()
+    return jsonify([p.to_dict() for p in products])
+
+#*******************************************************
 
 @app.route("/users/<int:user_id>", methods=["GET"])
 def get_user(user_id):
@@ -93,6 +111,8 @@ def signup():
     db.session.add(new_user)
     db.session.commit()
     return jsonify(new_user.to_dict()), 201
+
+
 
 # ----------------- MAIN -----------------
 if __name__ == "__main__":

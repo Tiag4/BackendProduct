@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import UserList from "./UserList";
 import AddUser from "./AddUser";
 
-const Home = () => {
+const HomeU = () => {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -41,4 +41,4 @@ const Home = () => {
   );
 }
 
-export default Home;
+export default HomeU;

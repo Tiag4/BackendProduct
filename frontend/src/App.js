@@ -1,10 +1,17 @@
 import React from 'react';
-import { Routes, Route } from "react-router-dom";
-import Home from './components/Home';
-import EditUser from './components/EditUser';
-import AddUser from './components/AddUser';
+import { Routes, Route, Link, useLocation } from "react-router-dom";
+import HomeU from './components/Users/HomeU';
+import EditUser from './components/Users/EditUser';
+import AddUser from './components/Users/AddUser';
+import HomeP from './components/Products/HomeP';
+import EditProducts from './components/Products/EditProducts';
+import AddProducts from './components/Products/AddProducts';
+
+
 
 const App = () => {
+  const location = useLocation();
+
   return (
     <>
       <blockquote className="text-2xl font-semibold italic text-center text-blue-500 my-10">
@@ -13,10 +20,46 @@ const App = () => {
         </span>
         with React Hooks
       </blockquote>
+      
+      {/* Navigation Menu */}
+      <nav className="flex justify-center mb-8">
+        <div className="bg-white shadow-lg rounded-lg p-4">
+          <ul className="flex space-x-6">
+            <li>
+              <Link 
+                to="/users" 
+                className={`px-4 py-2 rounded-md font-medium transition-colors duration-200 ${
+                  location.pathname.startsWith('/users') 
+                    ? 'bg-blue-500 text-white' 
+                    : 'text-gray-700 hover:bg-blue-100 hover:text-blue-600'
+                }`}
+              >
+                👥 Users
+              </Link>
+            </li>
+            <li>
+              <Link 
+                to="/products" 
+                className={`px-4 py-2 rounded-md font-medium transition-colors duration-200 ${
+                  location.pathname.startsWith('/products') 
+                    ? 'bg-green-500 text-white' 
+                    : 'text-gray-700 hover:bg-green-100 hover:text-green-600'
+                }`}
+              >
+                📦 Products
+              </Link>
+            </li>
+          </ul>
+        </div>
+      </nav>
+
       <Routes>
-        <Route path='/' element={<Home />} />
-        <Route path='/edit/:id' element={<EditUser />} />
-        <Route path='/create' element={< AddUser />} />
+        <Route path='/users' element={<HomeU />} />
+        <Route path='/users/edit/:id' element={<EditUser />} />
+        <Route path='/users/create' element={< AddUser />} />
+        <Route path='/products' element={<HomeP />} />
+        <Route path='/products/edit/:id' element={<EditProducts />} />
+        <Route path='/products/create' element={< AddProducts />} />        
       </Routes>
     </>
   );
