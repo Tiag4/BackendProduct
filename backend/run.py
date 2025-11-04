@@ -1,119 +1,138 @@
 import os
 from flask import Flask, request, jsonify
-from flask_cors import CORS
 from flask_sqlalchemy import SQLAlchemy
+from flask_cors import CORS
 
+# --- CONFIGURACIÓN BASE ---
 app = Flask(__name__)
-CORS(app)
+CORS(app, resources={r"/*": {"origins": "*"}})
 
-# Ruta de la base de datos (dentro de db_data)
-DB_PATH = os.path.join(os.path.dirname(__file__), "db_data", "app.db")
-os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+# --- CONFIGURACIÓN DE BASE DE DATOS ---
+BASE_DIR = os.path.abspath(os.path.dirname(__file__))
+db_path = os.path.join(BASE_DIR, "database")
+os.makedirs(db_path, exist_ok=True)
 
-app.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{DB_PATH}"
+app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///" + os.path.join(db_path, "data.db")
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 db = SQLAlchemy(app)
 
-# ----------------- MODELO -----------------
+# ==========================================================
+# 🔹 MODELOS
+# ==========================================================
+
 class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.String(100))
-    username = db.Column(db.String(100), unique=True)
-    email = db.Column(db.String(120), unique=True)
-    password = db.Column(db.String(200))
+    email = db.Column(db.String(120), unique=True, nullable=False)
+    password = db.Column(db.String(120), nullable=False)
+
+    def to_dict(self):
+        return {"id": self.id, "email": self.email}
+
+
+class Product(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120), nullable=False)
+    price = db.Column(db.Float, nullable=False)
+    description = db.Column(db.String(250))
 
     def to_dict(self):
         return {
             "id": self.id,
             "name": self.name,
-            "username": self.username,
-            "email": self.email
+            "price": self.price,
+            "description": self.description,
         }
 
-# Agregamos la clase Product
-class Product(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    productname = db.Column(db.String(100))
+# ==========================================================
+# 🔹 RUTAS DE USUARIOS
+# ==========================================================
 
-    def to_dict(self):
-        return {
-            "id": self.id,
-            "productname": self.productname
-        }
-    
-# Crear las tablas si no existen
-with app.app_context():
-    db.create_all()
-
-# ----------------- RUTAS -----------------
 @app.route("/users", methods=["GET"])
 def get_users():
     users = User.query.all()
     return jsonify([u.to_dict() for u in users])
+
+@app.route("/signup", methods=["POST"])
+def signup():
+    data = request.get_json()
+    email = data.get("email")
+    password = data.get("password")
+
+    if not email or not password:
+        return jsonify({"error": "Missing email or password"}), 400
+
+    # Evitar duplicados
+    if User.query.filter_by(email=email).first():
+        return jsonify({"error": "User already exists"}), 400
+
+    new_user = User(email=email, password=password)
+    db.session.add(new_user)
+    db.session.commit()
+    return jsonify(new_user.to_dict()), 201
+
+@app.route("/users/<int:id>", methods=["DELETE"])
+def delete_user(id):
+    user = User.query.get(id)
+    if not user:
+        return jsonify({"error": "User not found"}), 404
+    db.session.delete(user)
+    db.session.commit()
+    return jsonify({"message": "User deleted"}), 200
+
+# ==========================================================
+# 🔹 RUTAS DE PRODUCTOS
+# ==========================================================
 
 @app.route("/products", methods=["GET"])
 def get_products():
     products = Product.query.all()
     return jsonify([p.to_dict() for p in products])
 
-#*******************************************************
+@app.route("/products/<int:id>", methods=["GET"])
+def get_product(id):
+    product = Product.query.get_or_404(id)
+    return jsonify(product.to_dict())
 
-@app.route("/users/<int:user_id>", methods=["GET"])
-def get_user(user_id):
-    user = User.query.get(user_id)
-    if user:
-        return jsonify(user.to_dict())
-    return jsonify({"error": "User not found"}), 404
-
-@app.route("/users", methods=["POST"])
-def create_user():
+@app.route("/products", methods=["POST"])
+def create_product():
     data = request.get_json()
-    new_user = User(
-        name=data.get("name"),
-        username=data.get("username"),
-        email=data.get("email"),
-        password=data.get("password")  # ⚠️ en real se encripta
+    if not all(k in data for k in ("name", "price")):
+        return jsonify({"error": "Missing name or price"}), 400
+
+    new_product = Product(
+        name=data["name"],
+        price=data["price"],
+        description=data.get("description", "")
     )
-    db.session.add(new_user)
+    db.session.add(new_product)
     db.session.commit()
-    return jsonify(new_user.to_dict()), 201
+    return jsonify(new_product.to_dict()), 201
 
-@app.route("/users/<int:user_id>", methods=["PUT"])
-def update_user(user_id):
-    user = User.query.get(user_id)
-    if not user:
-        return jsonify({"error": "User not found"}), 404
-
+@app.route("/products/<int:id>", methods=["PUT"])
+def update_product(id):
+    product = Product.query.get_or_404(id)
     data = request.get_json()
-    user.name = data.get("name", user.name)
-    user.username = data.get("username", user.username)
-    user.email = data.get("email", user.email)
+    product.name = data.get("name", product.name)
+    product.price = data.get("price", product.price)
+    product.description = data.get("description", product.description)
     db.session.commit()
-    return jsonify(user.to_dict())
+    return jsonify(product.to_dict())
 
-@app.route("/users/<int:user_id>", methods=["DELETE"])
-def delete_user(user_id):
-    user = User.query.get(user_id)
-    if not user:
-        return jsonify({"error": "User not found"}), 404
-    db.session.delete(user)
+@app.route("/products/<int:id>", methods=["DELETE"])
+def delete_product(id):
+    product = Product.query.get(id)
+    if not product:
+        return jsonify({"error": "Product not found"}), 404
+    db.session.delete(product)
     db.session.commit()
-    return "", 204
+    return jsonify({"message": "Product deleted"}), 200
 
-@app.route("/signup", methods=["POST"])
-def signup():
-    data = request.get_json()
-    new_user = User(
-        email=data.get("email"),
-        password=data.get("password")
-    )
-    db.session.add(new_user)
-    db.session.commit()
-    return jsonify(new_user.to_dict()), 201
+# ==========================================================
+# 🔹 MAIN
+# ==========================================================
 
-
-
-# ----------------- MAIN -----------------
 if __name__ == "__main__":
-    app.run(debug=True, host="0.0.0.0", port=8000)
+    with app.app_context():
+        db.create_all()
+    app.run(debug=True, host="127.0.0.1", port=5000)
